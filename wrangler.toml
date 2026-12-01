@@ -1,0 +1,8 @@
+name = "pricedrop"
+compatibility_flags = ["nodejs_compat"]
+compatibility_date = "2024-09-23"
+pages_build_output_dir = ".vercel/output/static"
+
+[vars]
+NEXT_PUBLIC_APP_URL = "https://pricedrop.pages.dev"
+NODE_VERSION = "20"

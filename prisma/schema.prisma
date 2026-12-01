@@ -1,0 +1,328 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-1.0.x", "rhel-openssl-3.0.x", "debian-openssl-1.1.x", "debian-openssl-3.0.x"]
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum StoreStatus {
+  ACTIVE
+  DEGRADED
+  OFFLINE
+}
+
+enum Availability {
+  IN_STOCK
+  OUT_OF_STOCK
+  LIMITED
+  UNKNOWN
+}
+
+enum Condition {
+  NEW
+  REFURBISHED
+  USED
+}
+
+enum AlertStatus {
+  PENDING
+  TRIGGERED
+  CANCELLED
+}
+
+enum NotificationType {
+  PRICE_DROP
+  TARGET_REACHED
+  SYSTEM
+  DEAL_ALERT
+}
+
+model User {
+  id                  String              @id @default(cuid())
+  email               String              @unique
+  username            String?             @unique
+  name                String?
+  password            String?
+  role                String              @default("USER") // USER or ADMIN
+  image               String?
+  emailVerified       DateTime?
+  verificationCode    String?
+  verificationExpires DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  verificationTokens  VerificationToken[]
+  trackedProducts     TrackedProduct[]
+  alerts              PriceAlert[]
+  notifications       Notification[]
+  clicks              AffiliateClick[]
+  adminLogs           AdminLog[]
+}
+
+model Store {
+  id               String           @id @default(cuid())
+  name             String
+  slug             String           @unique
+  logo             String
+  website          String
+  domain           String           @unique
+  providerKey      String           @default("dev")
+  status           String           @default("ACTIVE") // ACTIVE, DEGRADED, OFFLINE
+  affiliateEnabled Boolean          @default(true)
+  currency         String           @default("INR")
+  country          String           @default("IN")
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  offers           Offer[]
+  priceHistory     PriceHistory[]
+  affiliateConfig  AffiliateConfig?
+  affiliateClicks  AffiliateClick[]
+}
+
+model AffiliateConfig {
+  id               String   @id @default(cuid())
+  storeId          String   @unique
+  store            Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  network          String   @default("custom") // amazon, flipkart, cuelinks, impact, custom
+  trackingTemplate String   // e.g. "{url}?tag={tag}&subid={clickId}"
+  subIdParam       String   @default("subid")
+  affiliateDomain  String?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  icon        String    @default("Tag")
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  products    Product[]
+}
+
+model Product {
+  id              String           @id @default(cuid())
+  canonicalUrl    String?          @unique
+  title           String
+  slug            String           @unique
+  brand           String
+  model           String?
+  mpn             String?
+  sku             String?
+  upc             String?
+  categoryId      String
+  category        Category         @relation(fields: [categoryId], references: [id])
+  description     String?
+  images          String           @default("[]") // JSON string of image URLs
+  thumbnail       String
+  rating          Float            @default(4.5)
+  reviewCount     Int              @default(0)
+  specs           String           @default("{}") // JSON string of specs
+  minPrice        Float            @default(0)
+  maxPrice        Float            @default(0)
+  bestStoreId     String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  variants        ProductVariant[]
+  offers          Offer[]
+  priceHistory    PriceHistory[]
+  trackedBy       TrackedProduct[]
+  alerts          PriceAlert[]
+  clicks          AffiliateClick[]
+
+  @@index([brand])
+  @@index([categoryId])
+  @@index([minPrice])
+}
+
+model ProductVariant {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  title      String
+  color      String?
+  storage    String?
+  ram        String?
+  size       String?
+  model      String?
+  sku        String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([productId])
+}
+
+model Offer {
+  id              String         @id @default(cuid())
+  productId       String
+  product         Product        @relation(fields: [productId], references: [id], onDelete: Cascade)
+  storeId         String
+  store           Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  externalOfferId String?
+  url             String
+  price           Float
+  originalPrice   Float?
+  currency        String         @default("INR")
+  discountPercent Float          @default(0)
+  availability    String         @default("IN_STOCK") // IN_STOCK, OUT_OF_STOCK, LIMITED
+  shippingCost    Float          @default(0)
+  deliveryEstimate String?
+  seller          String?
+  condition       String         @default("NEW") // NEW, REFURBISHED, USED
+  rating          Float?
+  lastCheckedAt   DateTime       @default(now())
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  clicks          AffiliateClick[]
+  priceHistory    PriceHistory[]
+
+  @@index([productId])
+  @@index([storeId])
+  @@index([price])
+}
+
+model PriceHistory {
+  id            String   @id @default(cuid())
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  offerId       String?
+  offer         Offer?   @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  storeId       String
+  store         Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  price         Float
+  originalPrice Float?
+  currency      String   @default("INR")
+  recordedAt    DateTime @default(now())
+
+  @@index([productId, recordedAt])
+  @@index([storeId])
+}
+
+model TrackedProduct {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  targetPrice    Float?
+  currency       String    @default("INR")
+  alertEnabled   Boolean   @default(true)
+  lastNotifiedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([userId, productId])
+  @@index([userId])
+}
+
+model PriceAlert {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId    String
+  product      Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  targetPrice  Float
+  currentPrice Float
+  status       String    @default("PENDING") // PENDING, TRIGGERED, CANCELLED
+  triggeredAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([userId])
+  @@index([productId])
+  @@index([status])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  type      String   @default("PRICE_DROP") // PRICE_DROP, TARGET_REACHED, SYSTEM, DEAL_ALERT
+  read      Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model AffiliateClick {
+  id          String   @id @default(cuid())
+  offerId     String
+  offer       Offer    @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  storeId     String
+  store       Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  clickId     String   @unique
+  trackingUrl String
+  ipHash      String?
+  userAgent   String?
+  referrer    String?
+  device      String   @default("desktop")
+  createdAt   DateTime @default(now())
+
+  @@index([storeId, createdAt])
+  @@index([productId])
+}
+
+model SystemLog {
+  id        String   @id @default(cuid())
+  level     String   @default("INFO") // INFO, WARN, ERROR
+  source    String   // e.g. "price-monitor", "url-sanitizer", "affiliate-service"
+  message   String
+  context   String?  // JSON string
+  createdAt DateTime @default(now())
+
+  @@index([level])
+  @@index([source])
+  @@index([createdAt])
+}
+
+model AdminLog {
+  id         String   @id @default(cuid())
+  adminId    String
+  admin      User     @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  action     String   // e.g. "STORE_ENABLED", "AFFILIATE_CONFIG_UPDATED"
+  targetType String   // e.g. "Store", "Product", "Provider"
+  targetId   String?
+  details    String?  // JSON string
+  createdAt  DateTime @default(now())
+
+  @@index([adminId])
+  @@index([createdAt])
+}
+
+model VerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  code      String    // 6-digit OTP code (e.g. "849201")
+  token     String    @unique // URL-safe token for 1-click email links
+  type      String    @default("EMAIL_VERIFICATION") // EMAIL_VERIFICATION, PASSWORD_RESET, TWO_FACTOR
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([token])
+  @@index([code])
+}

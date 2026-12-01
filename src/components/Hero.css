@@ -1,0 +1,156 @@
+.hero {
+  /* --scale drives display type + vertical rhythm, --ui-scale the small controls. Kept separate
+     so "make it smaller" never shrinks 13px button labels into illegibility. */
+  --scale: 1;
+  --ui-scale: 1;
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  overflow: hidden;
+  /* Sampled from the footage's hazy sky — no white flash before first paint. */
+  background: linear-gradient(180deg, var(--paper-lift) 0%, var(--sky) 100%);
+}
+
+.hero__media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.hero__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 62%;
+  opacity: 0;
+  transition: opacity 1.2s var(--ease-out);
+}
+
+.hero__video.is-ready {
+  opacity: 1;
+}
+
+/* THE VEIL — paper-coloured, opaque at the top, fully released by 70%: */
+.hero__veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg,
+    rgba(250, 250, 247, 0.94) 0%,
+    rgba(249, 249, 245, 0.86) 22%,
+    rgba(248, 248, 244, 0.60) 40%,
+    rgba(247, 247, 243, 0.24) 55%,
+    rgba(247, 247, 243, 0)    70%);
+}
+
+.hero__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-top: calc(var(--nav-h) + clamp(28px, 6vh, 62px) * var(--scale));
+}
+
+.feats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(16px, 3.4vw, 40px);
+  margin: 0;
+  animation: fade-up .8s var(--ease-out) both;
+}
+
+.feats__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: calc(11.5px * var(--ui-scale));
+  font-weight: 400;
+  letter-spacing: 0.005em;
+  color: var(--ink-faint);
+}
+
+.feats__item svg {
+  flex: none;
+  color: var(--ink-faint);
+}
+
+.hero__title {
+  margin-top: calc(clamp(20px, 3.4vh, 34px) * var(--scale));
+  font-family: var(--font-display);
+  font-size: calc(clamp(2.35rem, 5.6vw, 4.55rem) * var(--scale));
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  line-height: 1.14;
+  color: var(--ink);
+  text-wrap: balance;
+  animation: fade-up .8s var(--ease-out) 0.07s both;
+}
+
+.hero__title em {
+  display: block;
+  font-style: italic;
+  font-size: 1.07em;
+  letter-spacing: -0.005em;
+}
+
+.hero__sub {
+  margin-top: calc(clamp(14px, 2.2vh, 24px) * var(--scale));
+  max-width: 54ch;
+  font-size: calc(clamp(0.86rem, 1.32vw, 0.97rem) * var(--ui-scale));
+  font-weight: 400;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  animation: fade-up .8s var(--ease-out) 0.14s both;
+}
+
+.hero__cta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(10px * var(--ui-scale));
+  margin-top: calc(clamp(20px, 3vh, 30px) * var(--scale));
+  animation: fade-up .8s var(--ease-out) 0.21s both;
+}
+
+.hero__cta .btn {
+  padding: calc(13px * var(--ui-scale)) calc(27px * var(--ui-scale));
+  font-size: calc(13.5px * var(--ui-scale));
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .feats,
+  .hero__title,
+  .hero__sub,
+  .hero__cta {
+    animation: none;
+  }
+  .hero__video {
+    transition: opacity 0.3s linear;
+  }
+}
+
+@media (max-width: 640px) {
+  .feats {
+    gap: 10px 18px;
+  }
+  .hero__cta {
+    width: 100%;
+    max-width: 300px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hero__veil {
+    background: linear-gradient(180deg,
+      rgba(250, 250, 247, 0.95) 0%,
+      rgba(249, 249, 245, 0.90) 34%,
+      rgba(248, 248, 244, 0.60) 52%,
+      rgba(247, 247, 243, 0)    74%);
+  }
+}
